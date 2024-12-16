@@ -61,7 +61,7 @@ pub fn working_stack<'repo>(
     for rev in revwalk {
         commits_considered += 1;
         let commit = repo.find_commit(rev?)?;
-        warn!(logger, "commit found"; "commit" => commit.id().to_string());
+        debug!(logger, "commit found"; "commit" => commit.id().to_string());
         if !force && commit.parents().len() > 1 {
             warn!(logger, "Will not fix up past merge commits, use --force to override"; "commit" => commit.id().to_string());
             break;
