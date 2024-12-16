@@ -27,7 +27,6 @@ pub fn working_stack<'repo>(
     let mut revwalk = repo.revwalk()?;
     revwalk.set_sorting(git2::Sort::TOPOLOGICAL)?;
     revwalk.push_head()?;
-    revwalk.simplify_first_parent()?;
     debug!(logger, "head pushed"; "head" => head.name());
 
     let base_commit = match user_provided_base {
@@ -62,8 +61,9 @@ pub fn working_stack<'repo>(
     for rev in revwalk {
         commits_considered += 1;
         let commit = repo.find_commit(rev?)?;
-        if commit.parents().len() > 1 {
-            warn!(logger, "Will not fix up past the merge commit"; "commit" => commit.id().to_string());
+        warn!(logger, "commit found"; "commit" => commit.id().to_string());
+        if !force && commit.parents().len() > 1 {
+            warn!(logger, "Will not fix up past merge commits, use --force to override"; "commit" => commit.id().to_string());
             break;
         }
         if let Ok(ref sig) = sig {
