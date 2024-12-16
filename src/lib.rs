@@ -189,6 +189,31 @@ fn run_with_repo(config: &Config, repo: &git2::Repository) -> Result<()> {
                 let c_logger = config.logger.new(o!(
                     "commit" => commit.id().to_string(),
                 ));
+
+                // Skip the merge commit itself initially and prioritize children
+                if commit.parents().len() > 1 {
+                    debug!(c_logger, "merge commit detected, checking children");
+                    let mut found_in_child = false;
+
+                    for (child_commit, child_diff) in &stack {
+                        if child_commit.parents().any(|parent| parent.id() == commit.id()) {
+                            debug!(c_logger, "found child commit introducing change";
+                                   "commit" => child_commit.id().to_string());
+
+                            let child_patch = child_diff.by_new(commuted_old_path);
+                            if child_patch.is_some() {
+                                dest_commit = Some(child_commit);
+                                break 'commit;
+                            }
+                        }
+                    }
+
+                    if found_in_child {
+                        continue 'commit;
+                    }
+                }
+
+                // Existing logic for non-merge commits or fallback
                 let next_patch = match diff.by_new(commuted_old_path) {
                     Some(patch) => patch,
                     // this commit doesn't touch the hunk's file, so
