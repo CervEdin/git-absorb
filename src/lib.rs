@@ -365,6 +365,7 @@ fn run_with_repo(config: &Config, repo: &git2::Repository) -> Result<()> {
         use std::process::Command;
         // unwrap() is safe here, as we exit early if the stack is empty
         let last_commit_in_stack = &stack.last().unwrap().0;
+        // TODO: Why?
         // The stack isn't supposed to have any merge commits, per the check in working_stack()
         let number_of_parents = last_commit_in_stack.parents().len();
         assert!(number_of_parents <= 1);
