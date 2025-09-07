@@ -190,25 +190,36 @@ fn run_with_repo(config: &Config, repo: &git2::Repository) -> Result<()> {
                     "commit" => commit.id().to_string(),
                 ));
 
-                // Skip the merge commit itself initially and prioritize children
+                // Skip the merge commit itself initially and prioritize the second and higher parents
                 if commit.parents().len() > 1 {
-                    debug!(c_logger, "merge commit detected, checking children");
-                    let mut found_in_child = false;
+                    debug!(c_logger, "Merge commit detected, prioritizing second and higher parents");
 
-                    for (child_commit, child_diff) in &stack {
-                        if child_commit.parents().any(|parent| parent.id() == commit.id()) {
-                            debug!(c_logger, "found child commit introducing change";
-                                   "commit" => child_commit.id().to_string());
+                    let mut parents = commit.parents();
+                    parents.next(); // Skip the first parent
 
-                            let child_patch = child_diff.by_new(commuted_old_path);
-                            if child_patch.is_some() {
-                                dest_commit = Some(child_commit);
-                                break 'commit;
-                            }
+                    for parent in parents {
+                        debug!(c_logger, "Checking parent commit"; "parent_id" => parent.id().to_string());
+
+                        if let Some(parent_diff) = stack.iter()
+                            .find_map(|(parent_commit, parent_diff)| {
+                                if parent_commit.id() == parent.id() {
+                                    Some(parent_diff.by_new(commuted_old_path))
+                                } else {
+                                    None
+                                }
+                            })
+                        {
+                            debug!(c_logger, "Change found in parent commit"; "parent_id" => parent.id().to_string());
+                            dest_commit = Some(parent.clone());
+                            break 'commit;
                         }
                     }
 
-                    if found_in_child {
+                    debug!(c_logger, "No relevant changes in parents, checking merge commit");
+                    if let Some(commit_diff) = stack.iter()
+                        .find_map(|(c, diff)| (c.id() == commit.id()).then_some(diff.by_new(commuted_old_path)))
+                    {
+                        dest_commit = Some(commit.clone());
                         continue 'commit;
                     }
                 }
